@@ -5,7 +5,7 @@ import java.net.Socket;
 
 public class Main {
   public static void main(String[] args){
-       int port = 6377;
+       int port = 6379;
        try (ServerSocket serverSocket = new ServerSocket(port)){
          serverSocket.setReuseAddress(true);
 
