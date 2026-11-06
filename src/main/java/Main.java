@@ -7,11 +7,12 @@ import java.util.Map;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 public class Main {
 
    private static final Map<String,String> store = new ConcurrentHashMap<>();
    private static final Map<String,Long> expiryStore = new ConcurrentHashMap<>();
-
+   private static final Map<String,List<String>> listStore = new ConcurrentHashMap<>();
 
   public static void main(String[] args){
       //端口设置为6379
@@ -73,6 +74,16 @@ public class Main {
 
             yield bulkString(store.get(key));
           }
+
+        case "RPUSH" ->{
+          String key = args.get(1);
+          List<String> list = listStore.computeIfAbsent(key,k -> new CopyOnWriteArrayList<>());
+
+          for(int i = 2; i< args.size();i++){
+            list.add(args.get(i));
+          }
+          yield ":"+list.size()+"\r\n";
+        }
           default -> "-ERR unknown command '" + cmd + "'\r\n";
           };
 
