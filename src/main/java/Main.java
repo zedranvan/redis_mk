@@ -170,7 +170,39 @@ public class Main {
         }
         yield sb.toString();
       }
-      
+      case "BLPOP" ->{
+        String key = args.get(1);
+
+        double timeoutSec = Double.parseDouble(args.get(2));
+        long timeoutMs = (long)(timeoutSec * 1000);
+        long deadLine = (timeoutMs == 0) ? Long.MAX_VALUE : System.currentTimeMillis() +  timeoutMs;
+
+        String poppedItem = null;
+
+        while(System.currentTimeMillis() <= deadLine){
+          List<String> list = listStore.get(key);
+          if(list != null && !list.isEmpty()){
+            poppedItem = list.remove(0);
+            break;
+          }
+
+          try{
+            Thread.sleep(10);
+          }catch(InterruptedException e){
+            break;
+          }
+        }
+
+        if(poppedItem != null){
+          StringBuilder sb = new StringBuilder();
+          sb.append("*2\r\n");
+          sb.append("$").append(key.getBytes().length).append("\r\n").append(key).append("\r\n");
+          sb.append("$").append(poppedItem.getBytes().length).append("\r\n").append(poppedItem).append("\r\n");
+          yield sb.toString();
+        }else{
+          yield "*-1\r\n";
+        }
+      }
         default -> "-ERR unknown command '" + cmd + "'\r\n";
         };
 
