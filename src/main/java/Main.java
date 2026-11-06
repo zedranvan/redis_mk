@@ -10,6 +10,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public class Main {
 
    private static final Map<String,String> store = new ConcurrentHashMap<>();
+   private static final Map<String,Long> expiryStore = new ConcurrentHashMap<>();
+
 
   public static void main(String[] args){
       //端口设置为6379
@@ -46,12 +48,34 @@ public class Main {
           case "PING" -> "+PONG\r\n";
           case "ECHO" -> bulkString(args.get(1));
           case "SET"  -> {
-              store.put(args.get(1), args.get(2));
+              String key = args.get(1);
+              String val = args.get(2);
+              store.put(key, val);
+
+              if(args.size() >= 5 && "PX".equalsIgnoreCase(args.get(3))){
+                long durationMs = Long.parseLong(args.get(4));
+                long deathTime = System.currentTimeMillis() + durationMs;
+                expiryStore.put(key, deathTime);
+              }else{
+                expiryStore.remove(key);
+              }
               yield "+OK\r\n";
           }
-          case "GET"  -> bulkString(store.get(args.get(1)));
-          default -> "-ERR unknown command '" + cmd +"'\r\n";
+          case "GET"  -> {
+            String key = args.get(1);
+            Long deathTime = expiryStore.get(key);
+
+            if(deathTime != null && System.currentTimeMillis() > deathTime){
+              store.remove(key);
+              expiryStore.remove(key);
+              yield "$-1\r\n";
+            }
+
+            yield bulkString(store.get(key));
+          }
+          default -> "-ERR unknown command '" + cmd + "'\r\n";
           };
+
           out.write(reply.getBytes());
           out.flush();
         }
