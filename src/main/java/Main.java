@@ -137,6 +137,19 @@ public class Main {
         }
         yield ":" + list.size() +"\r\n";
       }
+
+      case "LLEN" -> {
+        String key = args.get(1);
+        List<String> list = listStore.get(key);
+        int len = (list == null) ? 0 : list.size();
+        yield ":" + len + "\r\n";
+      }
+    case"LLEN" ->{
+      String key = args.get(1);
+      List<String> list = listStroe.get(key);
+      int len = (list == null) ? 0 : list.size();
+      yield ":" + len + "\r\n";
+    }
         default -> "-ERR unknown command '" + cmd + "'\r\n";
         };
 
