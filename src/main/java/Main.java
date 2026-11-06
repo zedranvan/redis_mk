@@ -1,5 +1,6 @@
 import java.io.IOException;
 import java.net.ServerSocket;
+import java.io.InputStream;
 import java.net.Socket;
 
 public class Main {
@@ -18,9 +19,16 @@ public class Main {
          serverSocket.setReuseAddress(true);
          // Wait for connection from client.
          clientSocket = serverSocket.accept();
-         clientSocket.getInputStream().read(new byte[1024]);
-         clientSocket.getOutputStream().write("+PONG\r\n".getBytes());
-         clientSocket.getOutputStream().flush();
+         InputStream inputStream = clientSocket.getInputStream();
+         byte[] buffer = new byte[1024];
+         int byteRead;
+
+         while((byteRead = inputStream.read(buffer))!= -1){
+              clientSocket.getOutputStream().write("+PONG\r\n".getBytes());
+              clientSocket.getOutputStream().flush();
+
+         }
+
 
        } catch (IOException e) {
          System.out.println("IOException: " + e.getMessage());
