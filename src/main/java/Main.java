@@ -13,7 +13,7 @@ public class Main {
 
   public static void main(String[] args){
       //端口设置为6379
-       int port = 6377;
+       int port = 6379;
 
        try (ServerSocket serverSocket = new ServerSocket(port)){
          serverSocket.setReuseAddress(true);
