@@ -1,11 +1,20 @@
 import java.io.IOException;
 import java.net.ServerSocket;
+import java.io.OutputStream;
 import java.io.InputStream;
 import java.net.Socket;
-
+import java.util.Map;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.concurrent.ConcurrentHashMap;
 public class Main {
+
+   private static final Map<String,String> store = new ConcurrentHashMap<>();
+
   public static void main(String[] args){
-       int port = 6379;
+      //端口设置为6379
+       int port = 6377;
+
        try (ServerSocket serverSocket = new ServerSocket(port)){
          serverSocket.setReuseAddress(true);
 
@@ -21,29 +30,51 @@ public class Main {
 
      private static void handleClient(Socket clientSocket){
       try(clientSocket){
-        InputStream inputStream = clientSocket.getInputStream();
+        InputStream in = clientSocket.getInputStream();
+        OutputStream out = clientSocket.getOutputStream();
         byte[] buffer = new byte[1024];
         int bytesRead;
-        while ((bytesRead = inputStream.read(buffer)) != -1){
 
+        while((bytesRead = in.read(buffer)) != -1){
           String request = new String(buffer,0,bytesRead);
-          String[] parts = request.split("\r\n");
+          List<String> args = parseArgs(request);
+          if(args.isEmpty()) continue;
 
-          if(parts.length >= 3){
-            String command = parts[2].toUpperCase();
 
-            if("PING".equals(command)){
-              clientSocket.getOutputStream().write("+PONG\r\n".getBytes());
-            }else if("ECHO".equals(command) && parts.length>= 5){
-              String arg = parts[4];
-              String response = "$" + arg.length() +"\r\n" +arg+"\r\n";
-              clientSocket.getOutputStream().write(response.getBytes());
-            }
+          String cmd = args.get(0).toUpperCase();
+          String reply = switch(cmd){
+          case "PING" -> "+PONG\r\n";
+          case "ECHO" -> bulkString(args.get(1));
+          case "SET"  -> {
+              store.put(args.get(1), args.get(2));
+              yield "+OK\r\n";
           }
-          clientSocket.getOutputStream().flush();
+          case "GET"  -> bulkString(store.get(args.get(1)));
+          default -> "-ERR unknown command '" + cmd +"'\r\n";
+          };
+          out.write(reply.getBytes());
+          out.flush();
         }
       }catch(IOException e){
         System.out.println("Client handler exception: " +e.getMessage());
       }
+
      }
+
+     private static List<String> parseArgs(String request){
+        List<String> tokens = new ArrayList<>();
+        String[] lines = request.split("\r\n");
+        for(int i = 0; i<lines.length; i++){
+          if(lines[i].startsWith("$") && i+1 < lines.length) {
+            tokens.add(lines[i+1]);
+          }
+        }
+        return tokens;
+     }
+
+     private static String bulkString(String val){
+      if(val == null) return "$-1\r\n";
+      return "$" + val.getBytes().length + "\r\n"+val+"\r\n";
+     }
+
   }
