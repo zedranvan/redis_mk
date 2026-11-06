@@ -84,8 +84,40 @@ public class Main {
           }
           yield ":"+list.size()+"\r\n";
         }
-          default -> "-ERR unknown command '" + cmd + "'\r\n";
-          };
+        
+        case "LRANGE" ->{
+          String key =args.get(1);
+          int start = Integer.parseInt(args.get(2));
+          int stop = Integer.parseInt(args.get(3));
+
+          List<String> list = listStore.get(key);
+          if(list == null || list.isEmpty()){
+            yield "*0\r\n";
+          }
+
+          int size = list.size();
+          if(stop >= size){
+            stop = size -1;
+          }
+
+          if(start >= size || start > stop){
+            yield "*0\r\n";
+          }
+
+          int count = stop - start + 1;
+          StringBuilder sb = new StringBuilder();
+
+          sb.append("*").append(count).append("\r\n");
+
+          for(int i = start; i <= stop; i++){
+            String item = list.get(i);
+            sb.append("$").append(item.getBytes().length).append("\r\n").append(item).append("\r\n");
+          }
+          yield sb.toString();
+
+        }
+        default -> "-ERR unknown command '" + cmd + "'\r\n";
+        };
 
           out.write(reply.getBytes());
           out.flush();
