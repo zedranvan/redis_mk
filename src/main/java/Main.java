@@ -203,6 +203,26 @@ public class Main {
           yield "*-1\r\n";
         }
       }
+    case "TYPE" ->{
+      String key = args.get(1);
+
+      Long deathTime = expiryStore.get(key);
+      if(deathTime != null && System.currentTimeMillis() > deathTime){
+        store.remove(key);
+        expiryStore.remove(key);
+      }
+
+      if(store.containsKey(key)){
+        yield "+string\r\n";
+      }
+
+      List<String> list = listStore.get(key);
+      if(list != null && !list.isEmpty()){
+        yield "+list\r\n";
+      }
+
+      yield "+none\r\n";
+    }
         default -> "-ERR unknown command '" + cmd + "'\r\n";
         };
 
