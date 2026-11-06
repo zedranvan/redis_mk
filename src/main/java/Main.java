@@ -144,6 +144,27 @@ public class Main {
         int len = (list == null) ? 0 : list.size();
         yield ":" + len + "\r\n";
       }
+
+      case "LPOP" -> {
+        String key = args.get(1);
+        List<String> list = listStore.get(key);
+        if (list == null || list.isEmpty()) {
+          yield "$-1\r\n";
+        }
+        String first = list.remove(0);
+        yield bulkString(first);
+      }
+    case "LPOP" ->{
+      String key = args.get(1);
+      List<String> list = listStore.get(key);
+
+      if(list == null || list.isEmpty()){
+          yield "$-1\r\n";
+      }
+
+      String first = list.remove(0);
+      yield bulkString(first);
+    }
         default -> "-ERR unknown command '" + cmd + "'\r\n";
         };
 
