@@ -96,11 +96,22 @@ public class Main {
           }
 
           int size = list.size();
-          if(stop >= size){
-            stop = size -1;
+
+          // 1. 处理负索引：负数转正数，start 最低兜底到 0
+          if (start < 0) {
+            start = Math.max(0, size + start);
+          }
+          if (stop < 0) {
+            stop = size + stop;
           }
 
-          if(start >= size || start > stop){
+          // 2. 右边界截断：stop 最大不超过最后一个元素下标
+          if (stop >= size) {
+            stop = size - 1;
+          }
+
+          // 3. 越界检查：start 超出 或 start > stop，返回空数组
+          if (start >= size || start > stop) {
             yield "*0\r\n";
           }
 
