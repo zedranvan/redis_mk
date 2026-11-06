@@ -127,6 +127,16 @@ public class Main {
           yield sb.toString();
 
         }
+
+      case "LPUSH" ->{
+        String key = args.get(1);
+        List<String> list = listStore.computeIfAbsent(key,k-> new CopyOnWriteArrayList<>());
+
+        for (int i = 2;i<args.size(); i++ ) {
+          list.add(0,args.get(i));
+        }
+        yield ":" + list.size() +"\r\n";
+      }
         default -> "-ERR unknown command '" + cmd + "'\r\n";
         };
 
