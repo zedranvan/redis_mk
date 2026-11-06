@@ -151,8 +151,24 @@ public class Main {
         if (list == null || list.isEmpty()) {
           yield "$-1\r\n";
         }
-        String first = list.remove(0);
-        yield bulkString(first);
+
+        // 1. 没带 count 参数时：单元素弹出，返回 Bulk String
+        if (args.size() == 2) {
+          String first = list.remove(0);
+          yield bulkString(first);
+        }
+
+        // 2. 带了 count 参数时：多元素弹出，返回 RESP Array
+        int count = Integer.parseInt(args.get(2));
+        int actualCount = Math.min(count, list.size());
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("*").append(actualCount).append("\r\n");
+        for (int i = 0; i < actualCount; i++) {
+          String item = list.remove(0);
+          sb.append("$").append(item.getBytes().length).append("\r\n").append(item).append("\r\n");
+        }
+        yield sb.toString();
       }
       
         default -> "-ERR unknown command '" + cmd + "'\r\n";
