@@ -259,7 +259,7 @@ public class Main {
      List<StreamEntry> stream = streamStore.computeIfAbsent(streamKey, k -> new CopyOnWriteArrayList<>());
      if(!stream.isEmpty()){
       StreamEntry lastEntry = stream.get(stream.size() - 1);
-      String[] lastParts = lastEntry.id.split("_");
+      String[] lastParts = lastEntry.id.split("-");
       long lastTime = Long.parseLong(lastParts[0]);
       long lastSeq = Long.parseLong(lastParts[1]);
 
