@@ -248,50 +248,61 @@ public class Main {
     String streamKey = args.get(1);
     String id = args.get(2);
 
-    String[] idParts =  id.split("-");
-    long time = Long.parseLong(idParts[0]);
-    long seq;//= Long.parseLong(idParts [1]);
-
-     List<StreamEntry> stream = streamStore.computeIfAbsent(streamKey, k -> new CopyOnWriteArrayList<>());
-
+    List<StreamEntry> stream = streamStore.computeIfAbsent(streamKey, k -> new CopyOnWriteArrayList<>());
+     
      StreamEntry lastEntry = stream.isEmpty()? null: stream.get(stream.size() - 1);
      long lastTime = -1;
      long lastSeq = -1;
-
-
      if(lastEntry != null){
         String[] lastParts = lastEntry.id.split("-");
         lastTime = Long.parseLong(lastParts[0]);
         lastSeq = Long.parseLong(lastParts[1]);
      }
 
-     if("*".equals(idParts[1])) {
+     long time;
+     long seq;
+
+     if("*".equals(id)){
+      time = System.currentTimeMillis();
+      if(lastEntry != null && time == lastTime){
+        seq = lastSeq +1;
+      }else{
+        seq = 0;
+      }
+      id = time + "-"+ seq;
+     }
+
+     else if(id.endsWith("-*")){
+      String[] idParts = id.split("-");
+      time = Long.parseLong(idParts[0]);
+
       if(lastEntry != null && time < lastTime){
         yield "-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n";
       }
 
       if(lastEntry != null && time == lastTime){
           seq = lastSeq + 1;
-        }else{
-        seq = (time ==0)?1:0;
+      }else{
+        seq = (time == 0) ? 1 : 0;
       }
-
       id = time + "-" + seq;
-
-     }else{
+     }
+     else{
+      String[] idParts = id.split("-");
+      time = Long.parseLong(idParts[0]);
       seq = Long.parseLong(idParts[1]);
+
       if(time == 0 && seq ==0){
         yield "-ERR The ID specified in XADD must be greater than 0-0\r\n";
-
       }
-      if(lastEntry != null){
-         if(time < lastTime || (time == lastTime && seq <= lastSeq)){
+
+      if(lastEntry != null ){
+        if(time < lastTime || (time == lastTime && seq <= lastSeq)){
           yield "-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n";
-         }
+        }
       }
      }
-
-    
+     
 
     Map<String,String> fields = new LinkedHashMap<> ();
     for(int i = 3; i < args.size(); i+=2){
