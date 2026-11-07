@@ -248,7 +248,7 @@ public class Main {
     String streamKey = args.get(1);
     String id = args.get(2);
 
-    String[] idParts =  id.split("_");
+    String[] idParts =  id.split("-");
     long time = Long.parseLong(idParts[0]);
     long seq = Long.parseLong(idParts [1]);
 
