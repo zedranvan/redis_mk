@@ -8,15 +8,29 @@ import java.util.List;
 import java.util.ArrayList;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.LinkedHashMap;
+
 public class Main {
+  
+   static class StreamEntry{
+    String id;
+    Map<String,String> fields;
+    StreamEntry(String id,Map<String,String>fields){
+      this.id = id;
+      this.fields = fields;
+    }
+   }
+
 
    private static final Map<String,String> store = new ConcurrentHashMap<>();
    private static final Map<String,Long> expiryStore = new ConcurrentHashMap<>();
    private static final Map<String,List<String>> listStore = new ConcurrentHashMap<>();
+   private static final Map<String,List<StreamEntry>> streamStore = new ConcurrentHashMap<>();
+
 
   public static void main(String[] args){
       //端口设置为6379
-       int port = 6379;
+       int port = 6377;
 
        try (ServerSocket serverSocket = new ServerSocket(port)){
          serverSocket.setReuseAddress(true);
@@ -212,8 +226,13 @@ public class Main {
         expiryStore.remove(key);
       }
 
+
       if(store.containsKey(key)){
         yield "+string\r\n";
+      }
+
+      if(streamStore.containsKey(key)){
+        yield "+stream\r\n";
       }
 
       List<String> list = listStore.get(key);
@@ -223,6 +242,21 @@ public class Main {
 
       yield "+none\r\n";
     }
+
+
+  case "XADD" ->{
+    String streamKey = args.get(1);
+    String id = args.get(2);
+
+    Map<String,String> fields = new LinkedHashMap<> ();
+    for(int i = 3; i < args.size(); i+=2){
+      fields.put(args.get(i),args.get(i+1));
+    }
+    List<StreamEntry> stream = streamStore.computeIfAbsent(streamKey,k -> new CopyOnWriteArrayList<>());
+    stream.add(new StreamEntry(id,fields));
+
+    yield bulkString(id);
+  }
         default -> "-ERR unknown command '" + cmd + "'\r\n";
         };
 
