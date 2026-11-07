@@ -248,13 +248,35 @@ public class Main {
     String streamKey = args.get(1);
     String id = args.get(2);
 
+    String[] idParts =  id.split("_");
+    long time = Long.parseLong(idParts[0]);
+    long seq = Long.parseLong(idParts [1]);
+
+    if(time == 0 && seq == 0){
+      yield "-ERR The ID specified in XADD must be greater than 0-0\r\n";
+    }
+
+     List<StreamEntry> stream = streamStore.computeIfAbsent(streamKey, k -> new CopyOnWriteArrayList<>());
+     if(!stream.isEmpty()){
+      StreamEntry lastEntry = stream.get(stream.size() - 1);
+      String[] lastParts = lastEntry.id.split("_");
+      long lastTime = Long.parseLong(lastParts[0]);
+      long lastSeq = Long.parseLong(lastParts[1]);
+
+      if(time < lastTime ||(time == lastTime && seq <= lastSeq)){
+         yield "-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n";
+      }
+     }
+
     Map<String,String> fields = new LinkedHashMap<> ();
     for(int i = 3; i < args.size(); i+=2){
-      fields.put(args.get(i),args.get(i+1));
+      if(i + 1<args.size()){
+        fields.put(args.get(i),args.get(i+1));
+      }
+      
     }
-    List<StreamEntry> stream = streamStore.computeIfAbsent(streamKey,k -> new CopyOnWriteArrayList<>());
+   
     stream.add(new StreamEntry(id,fields));
-
     yield bulkString(id);
   }
         default -> "-ERR unknown command '" + cmd + "'\r\n";
