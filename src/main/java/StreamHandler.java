@@ -86,7 +86,7 @@ public class StreamHandler
             {
                 return Resp.error("The ID specified in XADD must be greater than 0-0");
             }
-            if (lastEntry != null && (time < lastTime || (time == lastTime && seq <=lastSeq)))
+            if (lastEntry != null && (time < lastTime || (time == lastTime && seq <= lastSeq)))
             {
                 return Resp.error("The ID specified in XADD is equal or smaller than the target stream top item");
             }
@@ -148,62 +148,82 @@ public class StreamHandler
         }
         if (streamsIndex == -1) return Resp.error("syntax error");
         long blockTimeoutMs = -1;
-        for(int i = 1; i < streamsIndex; i++){
-            if("Block".equalsIgnoreCase(args.get(i)) && i+1<streamsIndex){
+        for(int i = 1; i < streamsIndex; i++)
+        {
+            if("Block".equalsIgnoreCase(args.get(i)) && i + 1 < streamsIndex)
+            {
                 blockTimeoutMs = Long.parseLong(args.get(i + 1));
                 break;
             }
         }
 
-        long deadline = (blockTimeoutMs == 0) ? Long.MAX_VALUE:(blockTimeoutMs> 0?System.currentTimeMillis()+blockTimeoutMs :0);
+        long deadline = (blockTimeoutMs == 0) ? Long.MAX_VALUE : (blockTimeoutMs > 0 ? System.currentTimeMillis() + blockTimeoutMs : 0);
 
         int rem = args.size() - (streamsIndex + 1);
         int numKeys = rem / 2;
+        List<String> startIds = new ArrayList<>();
+        for(int k = 0; k < numKeys; k++)
+        {
+            String streamKey = args.get(streamsIndex + 1 + k);
+            String rawId = args.get(streamsIndex + 1 + numKeys + k);
+            if("$".equals(rawId))
+            {
+                List<StreamEntry> stream = Storage.streamStore.get(streamKey);
 
+                startIds.add((stream == null || stream.isEmpty()) ? "0-0" : stream.get(stream.size() - 1).id);
+            }
+            else
+            {
+                startIds.add(rawId);
+            }
+        }
         Map<String, List<StreamEntry>> results = new LinkedHashMap<>();
         while(true)
         {
 
-        for (int k = 0; k < numKeys; k++)
-        {
-            String streamKey = args.get(streamsIndex + 1 + k);
-            String startId = args.get(streamsIndex + 1 + numKeys + k);
-            List<StreamEntry> stream = Storage.streamStore.get(streamKey);
-            List<StreamEntry> matched = new ArrayList<>();
-
-            if (stream != null)
+            for (int k = 0; k < numKeys; k++)
             {
-                for (StreamEntry entry : stream)
+                String streamKey = args.get(streamsIndex + 1 + k);
+                String startId = args.get(streamsIndex + 1 + numKeys + k);
+                List<StreamEntry> stream = Storage.streamStore.get(streamKey);
+                List<StreamEntry> matched = new ArrayList<>();
+
+                if (stream != null)
                 {
-                    if (compareStreamId(entry.id, startId) > 0)
+                    for (StreamEntry entry : stream)
                     {
-                        matched.add(entry);
+                        if (compareStreamId(entry.id, startId) > 0)
+                        {
+                            matched.add(entry);
+                        }
                     }
                 }
+                if (!matched.isEmpty())
+                {
+                    results.put(streamKey, matched);
+                }
             }
-            if (!matched.isEmpty())
+
+            if (!results.isEmpty())
             {
-                results.put(streamKey, matched);
+                break;
+            }
+            if(blockTimeoutMs == -1 || System.currentTimeMillis() >= deadline)
+            {
+                break;
+            }
+
+            try
+            {
+                Thread.sleep(10);
+            }
+            catch(InterruptedException e)
+            {
+                break;
             }
         }
 
-        if (!results.isEmpty()){
-            break;
-        }
-        if(blockTimeoutMs == -1 || System.currentTimeMillis() >= deadline)
-        {
-            break;
-        }
-
-        try{
-            Thread.sleep(10);
-        }
-        catch(InterruptedException e){
-            break;
-        }
-    }
-
-    if(results.isEmpty()) return Resp.nullArray();
+        if(results.isEmpty()) return Resp.nullArray();
 
         StringBuilder sb = new StringBuilder();
         sb.append("*").append(results.size()).append("\r\n");
