@@ -184,7 +184,7 @@ public class StreamHandler
             for (int k = 0; k < numKeys; k++)
             {
                 String streamKey = args.get(streamsIndex + 1 + k);
-                String startId = args.get(k);
+                String startId = startIds.get(k);
                 List<StreamEntry> stream = Storage.streamStore.get(streamKey);
                 List<StreamEntry> matched = new ArrayList<>();
 
