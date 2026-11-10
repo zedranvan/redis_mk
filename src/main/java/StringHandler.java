@@ -45,11 +45,21 @@ public class StringHandler{
 	}
 	public static String incr(List<String>args){
 		String key = args.get(1);
-		String val = Storage.store.get(key);
+		Long deathTime = Storage.expiryStore.get(key);
 
-		long num = Long.parseLong(val) + 1;
+		if(deathTime != null && System.currentTimeMillis() > deathTime){
+			Storage.store.remove(key);
+			Storage.expiryStore.remove(key);
+		}
+
+		String val = Storage.store.get(key);
+try{
+	long num = (val == null) ? 1:Long.parseLong(val) + 1;
 
 		Storage.store.put(key,String.valueOf(num));
 		return Resp.integer(num);
+}catch(NumberFormatException e){
+return Resp.error("value is not an integer or out of range");}
+		
 	}
 }
