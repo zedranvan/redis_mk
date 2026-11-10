@@ -57,7 +57,7 @@ public class Main
                 case "XADD"   -> StreamHandler.xadd(args);
                 case "XRANGE" -> StreamHandler.xrange(args);
                 case "XREAD"  -> StreamHandler.xread(args);
-                case "MULIT" -> Resp.simpleString("OK");
+                case "MULTI" -> Resp.simpleString("OK");
                     default       -> Resp.error("unknown command '" + cmd + "'");
                 };
 
