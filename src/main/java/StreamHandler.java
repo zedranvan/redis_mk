@@ -1,6 +1,8 @@
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import javax.swing.text.html.HTMLDocument.HTMLReader.BlockAction;
+
 public class StreamHandler
 {
     public static int compareStreamId(String idA, String idB)
@@ -145,11 +147,23 @@ public class StreamHandler
             }
         }
         if (streamsIndex == -1) return Resp.error("syntax error");
+        long blockTimeoutMs = -1;
+        for(int i = 1; i < streamsIndex; i++){
+            if("Block".equalsIgnoreCase(args.get(i)) && i+1<streamsIndex){
+                blockTimeoutMs = Long.parseLong(args.get(i + 1));
+                break;
+            }
+        }
+
+        long deadline = (blockTimeoutMs == 0) ? Long.MAX_VALUE:(blockTimeoutMs> 0?System.currentTimeMillis()+blockTimeoutMs :0);
 
         int rem = args.size() - (streamsIndex + 1);
         int numKeys = rem / 2;
 
         Map<String, List<StreamEntry>> results = new LinkedHashMap<>();
+        while(true)
+        {
+
         for (int k = 0; k < numKeys; k++)
         {
             String streamKey = args.get(streamsIndex + 1 + k);
@@ -173,7 +187,23 @@ public class StreamHandler
             }
         }
 
-        if (results.isEmpty()) return Resp.nullArray();
+        if (!results.isEmpty()){
+            break;
+        }
+        if(blockTimeoutMs == -1 || System.currentTimeMillis() >= deadline)
+        {
+            break;
+        }
+
+        try{
+            Thread.sleep(10);
+        }
+        catch(InterruptedException e){
+            break;
+        }
+    }
+
+    if(results.isEmpty()) return Resp.nullArray();
 
         StringBuilder sb = new StringBuilder();
         sb.append("*").append(results.size()).append("\r\n");
