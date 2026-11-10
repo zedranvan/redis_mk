@@ -43,4 +43,13 @@ public class StringHandler{
 
 		return Resp.simpleString("none");
 	}
+	public static String incr(List<String>args){
+		String key = args.get(1);
+		String val = Storage.store.get(key);
+
+		long num = Long.parseLong(val) + 1;
+
+		Storage.store.put(key,String.valueOf(num));
+		return Resp.integer(num);
+	}
 }

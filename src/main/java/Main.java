@@ -47,10 +47,11 @@ public class Main
                 case "SET"    -> StringHandler.set(args);
                 case "GET"    -> StringHandler.get(args);
                 case "TYPE"   -> StringHandler.type(args);
+                case "INCR" -> StringHandler.incr(args);
                 case "RPUSH"  -> ListHandler.rpush(args);
                 case "LPUSH"  -> ListHandler.lpush(args);
                 case "LLEN"   -> ListHandler.llen(args);
-                case "LRANGE" -> ListHandler.lrange(args);
+                case "LRANGE" -> ListHandler.   lrange(args);
                 case "LPOP"   -> ListHandler.lpop(args);
                 case "BLPOP"  -> ListHandler.blpop(args);
                 case "XADD"   -> StreamHandler.xadd(args);
