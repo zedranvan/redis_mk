@@ -31,6 +31,9 @@ public class Main
             byte[] buffer = new byte[1024];
             int bytesRead;
 
+            boolean inTransaction = false;
+            List<List<String>> queue = new ArrayList<>();
+
             while ((bytesRead = in.read(buffer)) != -1)
             {
                 String request = new String(buffer, 0, bytesRead);
@@ -38,28 +41,62 @@ public class Main
                 if (args.isEmpty()) continue;
 
                 String cmd = args.get(0).toUpperCase();
+                String reply;
 
-                // 核心路由分发：就像点菜单一样简单
-                String reply = switch (cmd)
+                if ("MULTI".equals(cmd))
                 {
-                case "PING"   -> Resp.simpleString("PONG");
-                case "ECHO"   -> Resp.bulkString(args.get(1));
-                case "SET"    -> StringHandler.set(args);
-                case "GET"    -> StringHandler.get(args);
-                case "TYPE"   -> StringHandler.type(args);
-                case "INCR" -> StringHandler.incr(args);
-                case "RPUSH"  -> ListHandler.rpush(args);
-                case "LPUSH"  -> ListHandler.lpush(args);
-                case "LLEN"   -> ListHandler.llen(args);
-                case "LRANGE" -> ListHandler.   lrange(args);
-                case "LPOP"   -> ListHandler.lpop(args);
-                case "BLPOP"  -> ListHandler.blpop(args);
-                case "XADD"   -> StreamHandler.xadd(args);
-                case "XRANGE" -> StreamHandler.xrange(args);
-                case "XREAD"  -> StreamHandler.xread(args);
-                case "MULTI" -> Resp.simpleString("OK");
-                    default       -> Resp.error("unknown command '" + cmd + "'");
-                };
+                    if (inTransaction)
+                    {
+                        reply = Resp.error("MULTI calls can not be nested");
+                    }
+                    else
+                    {
+                        inTransaction = true;
+                        queue.clear();
+                        reply = Resp.simpleString("OK");
+                    }
+                }
+                else if ("EXEC".equals(cmd))
+                {
+                    if (!inTransaction)
+                    {
+                        reply = Resp.error("EXEC without MULTI");
+                    }
+                    else
+                    {
+                        inTransaction = false;
+                        StringBuilder sb = new StringBuilder();
+                        sb.append("*").append(queue.size()).append("\r\n");
+                        for (List<String> queuedArgs : queue)
+                        {
+                            sb.append(executeCommand(queuedArgs));
+                        }
+                        queue.clear();
+                        reply = sb.toString();
+                    }
+                }
+                else if ("DISCARD".equals(cmd))
+                {
+                    if (!inTransaction)
+                    {
+                        reply = Resp.error("DISCARD without MULTI");
+                    }
+                    else
+                    {
+                        inTransaction = false;
+                        queue.clear();
+                        reply = Resp.simpleString("OK");
+                    }
+                }
+                else if (inTransaction)
+                {
+                    queue.add(args);
+                    reply = Resp.simpleString("QUEUED");
+                }
+                else
+                {
+                    reply = executeCommand(args);
+                }
 
                 out.write(reply.getBytes());
                 out.flush();
@@ -69,6 +106,30 @@ public class Main
         {
             System.out.println("Client handler exception: " + e.getMessage());
         }
+    }
+
+    private static String executeCommand(List<String> args)
+    {
+        String cmd = args.get(0).toUpperCase();
+        return switch (cmd)
+        {
+            case "PING"   -> Resp.simpleString("PONG");
+            case "ECHO"   -> Resp.bulkString(args.get(1));
+            case "SET"    -> StringHandler.set(args);
+            case "GET"    -> StringHandler.get(args);
+            case "TYPE"   -> StringHandler.type(args);
+            case "INCR"   -> StringHandler.incr(args);
+            case "RPUSH"  -> ListHandler.rpush(args);
+            case "LPUSH"  -> ListHandler.lpush(args);
+            case "LLEN"   -> ListHandler.llen(args);
+            case "LRANGE" -> ListHandler.lrange(args);
+            case "LPOP"   -> ListHandler.lpop(args);
+            case "BLPOP"  -> ListHandler.blpop(args);
+            case "XADD"   -> StreamHandler.xadd(args);
+            case "XRANGE" -> StreamHandler.xrange(args);
+            case "XREAD"  -> StreamHandler.xread(args);
+            default       -> Resp.error("unknown command '" + cmd + "'");
+        };
     }
 
     private static List<String> parseArgs(String request)
