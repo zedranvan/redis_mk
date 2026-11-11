@@ -33,8 +33,8 @@ public class Main
 
             boolean inTransaction = false;
             List<List<String>> queue = new ArrayList<>();
-            Set<String> watchedKeys = new HashSet<>();
 
+            Map<String,Long> watchedVersions = new HashMap<>();
             while ((bytesRead = in.read(buffer)) != -1)
             {
                 String request = new String(buffer, 0, bytesRead);
@@ -66,6 +66,20 @@ public class Main
                     else
                     {
                         inTransaction = false;
+
+                        boolean isDirty = false;
+                        for(Map.Entry<String,Long> entry :watchedVersions.entrySet()){
+                            if(Storage.getVersion(entry.getKey()) != entry.getValue()){
+                                isDirty = true;
+                                break;
+                            }
+                        }
+                        if(isDirty){
+                            queue.clear();
+                            watchedVersions.clear();
+                            reply = Resp.nullArray();
+                        }
+                        else{
                         StringBuilder sb = new StringBuilder();
                         sb.append("*").append(queue.size()).append("\r\n");
                         for (List<String> queuedArgs : queue)
@@ -74,6 +88,7 @@ public class Main
                         }
                         queue.clear();
                         reply = sb.toString();
+                    }
                     }
                 }
                 else if ("DISCARD".equals(cmd))
@@ -93,7 +108,9 @@ public class Main
                         reply = Resp.error("WATCH inside MULTI is not allowed");
                     }else{
                         for(int i = 1; i < args.size(); i++){
-                            watchedKeys.add(args.get(i));
+                            String key = args.get(i);
+                            watchedVersions.put(key,Storage.getVersion(key));
+
                         }
                         reply = Resp.simpleString("OK");
                     }

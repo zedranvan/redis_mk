@@ -5,7 +5,7 @@ public class StringHandler{
 		String key = args.get(1);
 		String val = args.get(2);
 		Storage.store.put(key,val);
-
+        Storage.touchKey(key);
 		if(args.size() >= 5 && "PX".equalsIgnoreCase(args.get(3))){
 			long durationMs = Long.parseLong(args.get(4));
 			long deathTime = System.currentTimeMillis() + durationMs;
@@ -50,6 +50,7 @@ public class StringHandler{
 		if(deathTime != null && System.currentTimeMillis() > deathTime){
 			Storage.store.remove(key);
 			Storage.expiryStore.remove(key);
+            Storage.touchKey(key);
 		}
 
 		String val = Storage.store.get(key);
@@ -57,7 +58,8 @@ try{
 	long num = (val == null) ? 1:Long.parseLong(val) + 1;
 
 		Storage.store.put(key,String.valueOf(num));
-		return Resp.integer(num);
+		Storage.touchKey(key);
+        return Resp.integer(num);
 }catch(NumberFormatException e){
 return Resp.error("value is not an integer or out of range");}
 		
