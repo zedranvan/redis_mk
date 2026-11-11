@@ -87,6 +87,7 @@ public class Main
                             sb.append(executeCommand(queuedArgs));
                         }
                         queue.clear();
+                        watchedVersions.clear();
                         reply = sb.toString();
                     }
                     }
@@ -101,6 +102,7 @@ public class Main
                     {
                         inTransaction = false;
                         queue.clear();
+                        watchedVersions.clear();
                         reply = Resp.simpleString("OK");
                     }
                 }else if("WATCH".equals(cmd)){
