@@ -33,6 +33,7 @@ public class Main
 
             boolean inTransaction = false;
             List<List<String>> queue = new ArrayList<>();
+            Set<String> watchedKeys = new HashSet<>();
 
             while ((bytesRead = in.read(buffer)) != -1)
             {
@@ -85,6 +86,15 @@ public class Main
                     {
                         inTransaction = false;
                         queue.clear();
+                        reply = Resp.simpleString("OK");
+                    }
+                }else if("WATCH".equals(cmd)){
+                    if(inTransaction){
+                        reply = Resp.error("WATCH inside MULTI is not allowed");
+                    }else{
+                        for(int i = 1; i < args.size(); i++){
+                            watchedKeys.add(args.get(i));
+                        }
                         reply = Resp.simpleString("OK");
                     }
                 }
