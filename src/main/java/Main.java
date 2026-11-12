@@ -121,7 +121,11 @@ public class Main
                 {
                     queue.add(args);
                     reply = Resp.simpleString("QUEUED");
-                }
+
+                }else if("UNWATCH".equals(cmd)){
+                        watchedVersions.clear();
+                        reply = Resp.simpleString("OK");
+                    }
                 else
                 {
                     reply = executeCommand(args);
@@ -158,6 +162,8 @@ public class Main
             case "XRANGE" -> StreamHandler.xrange(args);
             case "XREAD"  -> StreamHandler.xread(args);
             case "WATCH" -> Resp.simpleString("OK");
+            case "UNWATCH" -> Resp.simpleString("OK");
+
             default       -> Resp.error("unknown command '" + cmd + "'");
         };
     }
