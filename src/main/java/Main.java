@@ -7,6 +7,12 @@ public class Main
     public static void main(String[] args)
     {
         int port = 6379;
+        for(int i = 0; i < args.length; i++){
+            if("--port".equals(args[i]) && i < args.length)
+            {
+                port = Integet.parseInt(args[i + 1]);
+            }
+        }
         try (ServerSocket serverSocket = new ServerSocket(port))
         {
             serverSocket.setReuseAddress(true);
