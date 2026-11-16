@@ -3,7 +3,9 @@ import java.net.*;
 import java.util.*;
 
 public class Main
-{
+{   
+    private static String masterReplId =  "8371b4fb1155b71f4a04d3e1bc3e18c4a990aeeb";
+    private static long masterReplOffset = 0;
     private static String role = "master";
     private static String masterHost = null;
     private static int masterPort =  -1;
@@ -187,7 +189,10 @@ public class Main
     {
         if(args.size() == 1 || "replication".equalsIgnoreCase(args.get(1)))
         {
-            return Resp.bulkString("role:"+role);
+            String info = "role:" + role+"\r\n"
+                        +"master_replid:"+masterReplId+"\r\n"
+                        +"master_repl_offset:"+masterReplOffset;
+            return Resp.bulkString(info);
         }
 
         return Resp.bulkString("");
