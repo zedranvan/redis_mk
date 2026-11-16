@@ -169,9 +169,19 @@ public class Main
             case "XREAD"  -> StreamHandler.xread(args);
             case "WATCH" -> Resp.simpleString("OK");
             case "UNWATCH" -> Resp.simpleString("OK");
+            case "INFO" -> hadnleInfo(args);
 
             default       -> Resp.error("unknown command '" + cmd + "'");
         };
+    }
+    private static String handleInfo(List<String> args)
+    {
+        if(args.size() == 1 || "replication".equalsIgnoreCase(args.get(1)))
+        {
+            return Resp.bulkString("role:master");
+        }
+
+        return Resp.bulkString("");
     }
 
     private static List<String> parseArgs(String request)
