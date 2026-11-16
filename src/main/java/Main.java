@@ -27,6 +27,11 @@ public class Main
         try (ServerSocket serverSocket = new ServerSocket(port))
         {
             serverSocket.setReuseAddress(true);
+
+            if("slave".equals(role)){
+                int listeningPort = port;
+                new Thread(() -> connectToMaster(listeningPort)).start();
+            }
             while (true)
             {
                 Socket clientSocket = serverSocket.accept();
@@ -36,6 +41,24 @@ public class Main
         catch (IOException e)
         {
             System.out.println("Server exception: " + e.getMessage());
+        }
+    }
+
+    private  static void connectToMaster(int listenigPort){
+        try{
+            Socket masterSocket = new Socket(masterHost,masterPort);
+            OutputStream out = masterSocket.getOutputStream();
+            BufferedReader in = new BufferedReader(new
+    InputStreamReader(masterSocket.getInputStream()));
+            String pingCmd = Resp.stringArray(List.of("PING"));
+            out.write(pingCmd.getBytes());
+            out.flush();
+
+            in.readLine();
+        }
+        catch(IOException e){
+            System.out.println("Master connection exception: "+e.getMessage());
+
         }
     }
 
