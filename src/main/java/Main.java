@@ -169,7 +169,7 @@ public class Main
             case "XREAD"  -> StreamHandler.xread(args);
             case "WATCH" -> Resp.simpleString("OK");
             case "UNWATCH" -> Resp.simpleString("OK");
-            case "INFO" -> hadnleInfo(args);
+            case "INFO" -> handleInfo(args);
 
             default       -> Resp.error("unknown command '" + cmd + "'");
         };
