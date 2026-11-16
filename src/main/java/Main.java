@@ -4,13 +4,22 @@ import java.util.*;
 
 public class Main
 {
+    private static String role = "master";
+    private static String masterHost = null;
+    private static int masterPort =  -1;
+
     public static void main(String[] args)
     {
         int port = 6379;
         for(int i = 0; i < args.length; i++){
-            if("--port".equals(args[i]) && i < args.length)
+            if("--port".equals(args[i]) && i + 1 < args.length)
             {
                 port = Integer.parseInt(args[i + 1]);
+            }else if("--replicaof".equals(args[i]) && i + 1 < args.length){
+                role = "slave";
+                String[] parts = args[i + 1].split(" ");
+                masterHost = parts[0];
+                masterPort = Integer.parseInt(parts[1]);
             }
         }
         try (ServerSocket serverSocket = new ServerSocket(port))
@@ -178,7 +187,7 @@ public class Main
     {
         if(args.size() == 1 || "replication".equalsIgnoreCase(args.get(1)))
         {
-            return Resp.bulkString("role:master");
+            return Resp.bulkString("role:"+role);
         }
 
         return Resp.bulkString("");
