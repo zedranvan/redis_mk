@@ -1,7 +1,7 @@
 import java.io.*;
 import java.net.*;
 import java.util.*;
-
+import java.util.concurrent.CopyOnWriteArrayList;
 public class Main
 {
     private static String masterReplId =  "8371b4fb1155b71f4a04d3e1bc3e18c4a990aeeb";
@@ -9,7 +9,8 @@ public class Main
     private static String role = "master";
     private static String masterHost = null;
     private static int masterPort =  -1;
-
+    private static final List<OutputStream>replicas = new CopyOnWriteArrayList<>();
+    private static final Set<String> WRITE_COMMANDS = Set.of("SET", "DEL", "INCR", "RPUSH", "LPUSH", "LPOP", "XADD");
     public static void main(String[] args)
     {
         int port = 6379;
@@ -77,7 +78,7 @@ public class Main
     }
 
     private static void handleClient(Socket clientSocket)
-    {
+    {   OutputStream replicaOut = null;
         try (clientSocket)
         {
             InputStream in = clientSocket.getInputStream();
@@ -96,6 +97,8 @@ public class Main
                 if ("PSYNC".equals(cmd))
                 {
                     sendFullResync(out);
+                    replicas.add(out);
+                    replicaOut = out;
                     continue;
                 }
 
@@ -112,6 +115,12 @@ public class Main
         catch (IOException e)
         {
             System.out.println("Client handler exception: " + e.getMessage());
+        }
+        finally{
+            if(replicaOut != null)
+            {
+                replicas.remove(replicaOut);
+            }
         }
     }
 
@@ -131,7 +140,7 @@ public class Main
     private static String executeCommand(List<String> args)
     {
         String cmd = args.get(0).toUpperCase();
-        return switch (cmd)
+        String reply = switch(cmd)
         {
         case "PING"   -> Resp.simpleString("PONG");
         case "ECHO"   -> Resp.bulkString(args.get(1));
@@ -156,6 +165,25 @@ public class Main
 
             default       -> Resp.error("unknown command '" + cmd + "'");
         };
+        if ("master".equals(role) &&
+            WRITE_COMMANDS.contains(cmd) && !reply.startsWith("-"))
+            {
+                propagate(args);
+            }
+        return reply;
+    }
+    private static void propagate(List<String>args){
+        byte[] bytes = Resp.stringArray(args).getBytes();
+        for(OutputStream replicaOut :replicas){
+            try {
+                synchronized(replicaOut){
+                    replicaOut.write(bytes);
+                    replicaOut.flush();
+                }
+            }catch(IOException e){
+                replicas.remove(replicaOut);
+            }
+        }
     }
     private static String handleInfo(List<String> args)
     {
