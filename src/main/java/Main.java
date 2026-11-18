@@ -230,6 +230,7 @@ public class Main
         case "WATCH" -> Resp.simpleString("OK");
         case "UNWATCH" -> Resp.simpleString("OK");
         case "INFO" -> handleInfo(args);
+        case "REPLCONF" -> Resp.simpleString("OK");
 
             default       -> Resp.error("unknown command '" + cmd + "'");
         };
