@@ -194,7 +194,7 @@ public class Main
         case "UNWATCH" -> Resp.simpleString("OK");
         case "INFO" -> handleInfo(args);
         case "REPLCONF" -> Resp.simpleString("OK");
-        case "WAIT" -> Resp.integer(0);
+        case "WAIT" -> Resp.integer(replicas.size());
 
             default       -> Resp.error("unknown command '" + cmd + "'");
         };
