@@ -85,10 +85,7 @@ public class Main
             byte[] buffer = new byte[1024];
             int bytesRead;
 
-            boolean inTransaction = false;
-            List<List<String>> queue = new ArrayList<>();
-
-            Map<String, Long> watchedVersions = new HashMap<>();
+            TransactionContext tx = new TransactionContext();
             while ((bytesRead = in.read(buffer)) != -1)
             {
                 String request = new String(buffer, 0, bytesRead);
@@ -96,103 +93,14 @@ public class Main
                 if (args.isEmpty()) continue;
 
                 String cmd = args.get(0).toUpperCase();
-                String reply;
+                if ("PSYNC".equals(cmd))
+                {
+                    sendFullResync(out);
+                    continue;
+                }
 
-                if ("MULTI".equals(cmd))
-                {
-                    if (inTransaction)
-                    {
-                        reply = Resp.error("MULTI calls can not be nested");
-                    }
-                    else
-                    {
-                        inTransaction = true;
-                        queue.clear();
-                        reply = Resp.simpleString("OK");
-                    }
-                }
-                else if ("EXEC".equals(cmd))
-                {
-                    if (!inTransaction)
-                    {
-                        reply = Resp.error("EXEC without MULTI");
-                    }
-                    else
-                    {
-                        inTransaction = false;
-
-                        boolean isDirty = false;
-                        for(Map.Entry<String, Long> entry : watchedVersions.entrySet())
-                        {
-                            if(Storage.getVersion(entry.getKey()) != entry.getValue())
-                            {
-                                isDirty = true;
-                                break;
-                            }
-                        }
-                        if(isDirty)
-                        {
-                            queue.clear();
-                            watchedVersions.clear();
-                            reply = Resp.nullArray();
-                        }
-                        else
-                        {
-                            StringBuilder sb = new StringBuilder();
-                            sb.append("*").append(queue.size()).append("\r\n");
-                            for (List<String> queuedArgs : queue)
-                            {
-                                sb.append(executeCommand(queuedArgs));
-                            }
-                            queue.clear();
-                            watchedVersions.clear();
-                            reply = sb.toString();
-                        }
-                    }
-                }
-                else if ("DISCARD".equals(cmd))
-                {
-                    if (!inTransaction)
-                    {
-                        reply = Resp.error("DISCARD without MULTI");
-                    }
-                    else
-                    {
-                        inTransaction = false;
-                        queue.clear();
-                        watchedVersions.clear();
-                        reply = Resp.simpleString("OK");
-                    }
-                }
-                else if("WATCH".equals(cmd))
-                {
-                    if(inTransaction)
-                    {
-                        reply = Resp.error("WATCH inside MULTI is not allowed");
-                    }
-                    else
-                    {
-                        for(int i = 1; i < args.size(); i++)
-                        {
-                            String key = args.get(i);
-                            watchedVersions.put(key, Storage.getVersion(key));
-
-                        }
-                        reply = Resp.simpleString("OK");
-                    }
-                }
-                else if (inTransaction)
-                {
-                    queue.add(args);
-                    reply = Resp.simpleString("QUEUED");
-
-                }
-                else if("UNWATCH".equals(cmd))
-                {
-                    watchedVersions.clear();
-                    reply = Resp.simpleString("OK");
-                }
-                else
+                String reply = tx.tryHandle(args, Main::executeCommand);
+                if (reply == null)
                 {
                     reply = executeCommand(args);
                 }
@@ -205,6 +113,19 @@ public class Main
         {
             System.out.println("Client handler exception: " + e.getMessage());
         }
+    }
+
+    private static void sendFullResync(OutputStream out) throws IOException
+    {
+        String fullResync = Resp.simpleString("FULLRESYNC " + masterReplId + " " + masterReplOffset);
+        out.write(fullResync.getBytes());
+
+        byte[] rdbBytes = Base64.getDecoder().decode(
+            "UkVESVMwMDEx+glyZWRpcy12ZXIFNy4yLjD6CnJlZGlzLWJpdHPAQPoFY3RpbWXCbQi8ZfoIdXNlZC1tZW3CsMQQAPoIYW9mLWJhc2XAAP/wbjv+wP9aog=="
+        );
+        out.write(("$" + rdbBytes.length + "\r\n").getBytes());
+        out.write(rdbBytes);
+        out.flush();
     }
 
     private static String executeCommand(List<String> args)
@@ -231,7 +152,7 @@ public class Main
         case "UNWATCH" -> Resp.simpleString("OK");
         case "INFO" -> handleInfo(args);
         case "REPLCONF" -> Resp.simpleString("OK");
-        case "PSYNC" -> Resp.simpleString("FULLRESYNC " + masterReplId + " " +masterReplOffset);
+        
 
             default       -> Resp.error("unknown command '" + cmd + "'");
         };
