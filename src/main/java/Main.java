@@ -79,7 +79,7 @@ public class Main
                 int rdbLen = Integer.parseInt(rdbHeader.substring(1));
                 in.readNBytes(rdbLen);
             }
-
+            long offset = 0;
             List<String> cmdArgs;
             while ((cmdArgs = Resp.readRespArray(in)) != null)
             {
@@ -90,8 +90,7 @@ public class Main
                         "GETACK".equalsIgnoreCase(cmdArgs.get(1)))
                 {
                     String ack =
-                        Resp.stringArray(List.of("REPLCONF", "ACK",
-                                                 "0"));
+                        Resp.stringArray(List.of("REPLCONF", "ACK",String.valueOf(offset)));
                     out.write(ack.getBytes());
                     out.flush();
                 }
@@ -99,6 +98,7 @@ public class Main
                 {
                     executeCommand(cmdArgs);
                 }
+                offset += Resp.stringArray(cmdArgs).getBytes().length;
             }
         }
         catch (IOException e)
