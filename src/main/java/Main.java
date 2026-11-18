@@ -26,12 +26,14 @@ public class Main
                 Map.entry("INFO",     ReplicationManager::info),
                 Map.entry("REPLCONF", args -> Resp.simpleString("OK")),
                 Map.entry("WAIT",     ReplicationManager::waitReplicas),
-                Map.entry("CONFIG", RdbHandler::handleConfig)
+                Map.entry("CONFIG",   RdbHandler::handleConfig),
+                Map.entry("KEYS",     RdbHandler::handleKeys)
             );
 
     public static void main(String[] args)
     {
         int port = parsePort(args);
+        RdbHandler.load();
         try (ServerSocket serverSocket = new ServerSocket(port))
         {
             serverSocket.setReuseAddress(true);
