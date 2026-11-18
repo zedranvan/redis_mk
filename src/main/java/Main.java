@@ -1,5 +1,6 @@
 import java.io.*;
 import java.net.*;
+import java.net.http.HttpResponse.ResponseInfo;
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 public class Main
@@ -193,7 +194,7 @@ public class Main
         case "UNWATCH" -> Resp.simpleString("OK");
         case "INFO" -> handleInfo(args);
         case "REPLCONF" -> Resp.simpleString("OK");
-
+        case "WAIT" -> Resp.integer(0);
 
             default       -> Resp.error("unknown command '" + cmd + "'");
         };
