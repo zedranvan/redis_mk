@@ -25,7 +25,8 @@ public class Main
         Map.entry("UNWATCH",  args -> Resp.simpleString("OK")),
         Map.entry("INFO",     ReplicationManager::info),
         Map.entry("REPLCONF", args -> Resp.simpleString("OK")),
-        Map.entry("WAIT",     ReplicationManager::waitReplicas)
+        Map.entry("WAIT",     ReplicationManager::waitReplicas),
+        Map.entry("CONFIG",RdbHandler::handeleConfig)
     );
 
     public static void main(String[] args)
@@ -59,7 +60,14 @@ public class Main
             else if ("--replicaof".equals(args[i]))
             {
                 ReplicationManager.configureReplica(args[i + 1]);
-            }
+            } else if ("--dir".equals(args[i]))
+    {
+        RdbHandler.dir = args[i + 1];
+    }
+    else if ("--dbfilename".equals(args[i]))
+    {
+        RdbHandler.dbfilename = args[i + 1];
+    }
         }
         return port;
     }
