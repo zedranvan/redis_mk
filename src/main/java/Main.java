@@ -58,11 +58,11 @@ public class Main
             InputStream in = masterSocket.getInputStream();
 
             List<List<String>> handshankCmds = List.of(
-                List.of("PING"),
-                List.of("REPLCONF", "listening-port", String.valueOf(listeningPort)),
-                List.of("REPLCONF", "capa", "psync2"),
-                List.of("PSYNC", "?", "-1")
-            );
+                                                   List.of("PING"),
+                                                   List.of("REPLCONF", "listening-port", String.valueOf(listeningPort)),
+                                                   List.of("REPLCONF", "capa", "psync2"),
+                                                   List.of("PSYNC", "?", "-1")
+                                               );
 
             for (List<String> cmd : handshankCmds)
             {
@@ -83,21 +83,22 @@ public class Main
             List<String> cmdArgs;
             while ((cmdArgs = Resp.readRespArray(in)) != null)
             {
-                if (!cmdArgs.isEmpty()) continue;
+                if (cmdArgs.isEmpty()) continue;
                 if ("REPLCONF".equalsIgnoreCase(cmdArgs.get(0))
-                && cmdArgs.size() >= 2
-                &&
-                "GETACK".equalsIgnoreCase(cmdArgs.get(1)))
-                    {
-                String ack =
-                Resp.stringArray(List.of("REPLCONF", "ACK",
-                "0"));
-                out.write(ack.getBytes());
-                out.flush();
-                    }else
-                    {
-                executeCommand(cmdArgs);
-                    }
+                        && cmdArgs.size() >= 2
+                        &&
+                        "GETACK".equalsIgnoreCase(cmdArgs.get(1)))
+                {
+                    String ack =
+                        Resp.stringArray(List.of("REPLCONF", "ACK",
+                                                 "0"));
+                    out.write(ack.getBytes());
+                    out.flush();
+                }
+                else
+                {
+                    executeCommand(cmdArgs);
+                }
             }
         }
         catch (IOException e)
@@ -107,7 +108,8 @@ public class Main
     }
 
     private static void handleClient(Socket clientSocket)
-    {   OutputStream replicaOut = null;
+    {
+        OutputStream replicaOut = null;
         try (clientSocket)
         {
             InputStream in = clientSocket.getInputStream();
@@ -145,7 +147,8 @@ public class Main
         {
             System.out.println("Client handler exception: " + e.getMessage());
         }
-        finally{
+        finally
+        {
             if(replicaOut != null)
             {
                 replicas.remove(replicaOut);
@@ -159,8 +162,8 @@ public class Main
         out.write(fullResync.getBytes());
 
         byte[] rdbBytes = Base64.getDecoder().decode(
-            "UkVESVMwMDEx+glyZWRpcy12ZXIFNy4yLjD6CnJlZGlzLWJpdHPAQPoFY3RpbWXCbQi8ZfoIdXNlZC1tZW3CsMQQAPoIYW9mLWJhc2XAAP/wbjv+wP9aog=="
-        );
+                              "UkVESVMwMDEx+glyZWRpcy12ZXIFNy4yLjD6CnJlZGlzLWJpdHPAQPoFY3RpbWXCbQi8ZfoIdXNlZC1tZW3CsMQQAPoIYW9mLWJhc2XAAP/wbjv+wP9aog=="
+                          );
         out.write(("$" + rdbBytes.length + "\r\n").getBytes());
         out.write(rdbBytes);
         out.flush();
@@ -190,26 +193,32 @@ public class Main
         case "UNWATCH" -> Resp.simpleString("OK");
         case "INFO" -> handleInfo(args);
         case "REPLCONF" -> Resp.simpleString("OK");
-        
+
 
             default       -> Resp.error("unknown command '" + cmd + "'");
         };
         if ("master".equals(role) &&
-            WRITE_COMMANDS.contains(cmd) && !reply.startsWith("-"))
-            {
-                propagate(args);
-            }
+                WRITE_COMMANDS.contains(cmd) && !reply.startsWith("-"))
+        {
+            propagate(args);
+        }
         return reply;
     }
-    private static void propagate(List<String>args){
+    private static void propagate(List<String>args)
+    {
         byte[] bytes = Resp.stringArray(args).getBytes();
-        for(OutputStream replicaOut :replicas){
-            try {
-                synchronized(replicaOut){
+        for(OutputStream replicaOut : replicas)
+        {
+            try
+            {
+                synchronized(replicaOut)
+                {
                     replicaOut.write(bytes);
                     replicaOut.flush();
                 }
-            }catch(IOException e){
+            }
+            catch(IOException e)
+            {
                 replicas.remove(replicaOut);
             }
         }
