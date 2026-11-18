@@ -231,6 +231,7 @@ public class Main
         case "UNWATCH" -> Resp.simpleString("OK");
         case "INFO" -> handleInfo(args);
         case "REPLCONF" -> Resp.simpleString("OK");
+        case "PSYNC" -> Resp.simpleString("FULLRESYNC" + masterReplId + " " +masterReplOffset);
 
             default       -> Resp.error("unknown command '" + cmd + "'");
         };
