@@ -83,10 +83,21 @@ public class Main
             List<String> cmdArgs;
             while ((cmdArgs = Resp.readRespArray(in)) != null)
             {
-                if (!cmdArgs.isEmpty())
-                {
-                    executeCommand(cmdArgs);
-                }
+                if (!cmdArgs.isEmpty()) continue;
+                if ("REPLCONF".equalsIgnoreCase(cmdArgs.get(0))
+                && cmdArgs.size() >= 2
+                &&
+                "GETACK".equalsIgnoreCase(cmdArgs.get(1)))
+                    {
+                String ack =
+                Resp.stringArray(List.of("REPLCONF", "ACK",
+                "0"));
+                out.write(ack.getBytes());
+                out.flush();
+                    }else
+                    {
+                executeCommand(cmdArgs);
+                    }
             }
         }
         catch (IOException e)
