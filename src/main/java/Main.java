@@ -49,31 +49,49 @@ public class Main
         }
     }
 
-    private  static void connectToMaster(int listeningPort)
+    private static void connectToMaster(int listeningPort)
     {
         try
         {
             Socket masterSocket = new Socket(masterHost, masterPort);
             OutputStream out = masterSocket.getOutputStream();
-            BufferedReader in = new BufferedReader(new InputStreamReader(masterSocket.getInputStream()));
+            InputStream in = masterSocket.getInputStream();
 
-            List<List<String>>handshankCmds = List.of(List.of("PING"),
-                                              List.of("REPLCONF", "listening-port", String.valueOf(listeningPort)),
-                                              List.of("REPLCONF","capa", "psync2"),
-                                              List.of("PSYNC","?","-1"));
+            List<List<String>> handshankCmds = List.of(
+                List.of("PING"),
+                List.of("REPLCONF", "listening-port", String.valueOf(listeningPort)),
+                List.of("REPLCONF", "capa", "psync2"),
+                List.of("PSYNC", "?", "-1")
+            );
 
-            for(List<String>cmd : handshankCmds)
+            for (List<String> cmd : handshankCmds)
             {
                 String respCmd = Resp.stringArray(cmd);
                 out.write(respCmd.getBytes());
                 out.flush();
-                in.readLine();
+                Resp.readLine(in);
+            }
+
+            // Consume the RDB header + exact binary payload before reading propagated commands
+            String rdbHeader = Resp.readLine(in);
+            if (rdbHeader != null && rdbHeader.startsWith("$"))
+            {
+                int rdbLen = Integer.parseInt(rdbHeader.substring(1));
+                in.readNBytes(rdbLen);
+            }
+
+            List<String> cmdArgs;
+            while ((cmdArgs = Resp.readRespArray(in)) != null)
+            {
+                if (!cmdArgs.isEmpty())
+                {
+                    executeCommand(cmdArgs);
+                }
             }
         }
-        catch(IOException e)
+        catch (IOException e)
         {
             System.out.println("Master connection exception: " + e.getMessage());
-
         }
     }
 
