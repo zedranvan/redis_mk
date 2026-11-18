@@ -26,7 +26,7 @@ public class Main
                 Map.entry("INFO",     ReplicationManager::info),
                 Map.entry("REPLCONF", args -> Resp.simpleString("OK")),
                 Map.entry("WAIT",     ReplicationManager::waitReplicas),
-                Map.entry("CONFIG",   RdbHandler::handleConfig),
+                Map.entry("CONFIG",   ServerConfig::handleConfig),
                 Map.entry("KEYS",     RdbHandler::handleKeys)
             );
 
@@ -62,6 +62,11 @@ public class Main
             else if ("--replicaof".equals(args[i]))
             {
                 ReplicationManager.configureReplica(args[i + 1]);
+            }
+            else if(args[i].startsWith("--"
+            )&& ServerConfig.has(args[i].substring(2)))
+            {
+                ServerConfig.set(args[i].substring(2),args[i+1]);
             }
             else if ("--dir".equals(args[i]))
             {

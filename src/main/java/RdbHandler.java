@@ -45,10 +45,11 @@ public class RdbHandler
     /** Loads keys, values, and expiry timestamps from the configured RDB file if it exists. */
     public static void load()
     {
-        if (dir.isEmpty() || dbfilename.isEmpty()) return;
-        File file = new File(dir, dbfilename);
-        if (!file.exists()) return;
-
+    	String dir = ServerConfig.get("dir");
+         String dbfilename = ServerConfig.get("dbfilename");
+	if (dir.isEmpty() || dbfilename.isEmpty()) return;
+         File file = new File(dir, dbfilename);
+         if (!file.exists()) return;
         try (InputStream in = new BufferedInputStream(new FileInputStream(file)))
         {
             // Skip 9-byte header ("REDIS0011")
