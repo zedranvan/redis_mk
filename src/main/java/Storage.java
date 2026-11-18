@@ -17,4 +17,14 @@ public class Storage{
 	public static long getVersion(String key){
 		return keyVersions.getOrDefault(key,0L);
 	}
+
+	/** Removes an expired string key if its deadline has passed and bumps its version. */
+	public static void purgeIfExpired(String key){
+		Long deathTime = expiryStore.get(key);
+		if(deathTime != null && System.currentTimeMillis() > deathTime){
+			store.remove(key);
+			expiryStore.remove(key);
+			touchKey(key);
+		}
+	}
 }

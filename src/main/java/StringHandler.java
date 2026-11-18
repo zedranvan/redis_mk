@@ -18,23 +18,13 @@ public class StringHandler{
 
 	public static String get(List<String> args){
 		String key = args.get(1);
-		Long deathTime = Storage.expiryStore.get(key);
-
-		if(deathTime != null && System.currentTimeMillis() > deathTime){
-			Storage.store.remove(key);
-			Storage.expiryStore.remove(key);
-			return Resp.bulkString(null);
-		}
-
+		Storage.purgeIfExpired(key);
 		return Resp.bulkString(Storage.store.get(key));
-}
+	}
+
 	public static String type(List<String> args){
 		String key = args.get(1);
-		Long deathTime =Storage.expiryStore.get(key);
-		if(deathTime != null && System.currentTimeMillis() > deathTime){
-			Storage.store.remove(key);
-			Storage.expiryStore.remove(key);
-		}
+		Storage.purgeIfExpired(key);
 
 		if(Storage.store.containsKey(key)) return Resp.simpleString("string");
 		if(Storage.streamStore.containsKey(key)) return Resp.simpleString("stream");
@@ -43,15 +33,10 @@ public class StringHandler{
 
 		return Resp.simpleString("none");
 	}
+
 	public static String incr(List<String>args){
 		String key = args.get(1);
-		Long deathTime = Storage.expiryStore.get(key);
-
-		if(deathTime != null && System.currentTimeMillis() > deathTime){
-			Storage.store.remove(key);
-			Storage.expiryStore.remove(key);
-            Storage.touchKey(key);
-		}
+		Storage.purgeIfExpired(key);
 
 		String val = Storage.store.get(key);
 try{
