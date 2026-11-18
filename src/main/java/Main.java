@@ -1,17 +1,36 @@
 import java.io.*;
 import java.net.*;
-import java.net.http.HttpResponse.ResponseInfo;
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 public class Main
 {
-    private static String masterReplId =  "8371b4fb1155b71f4a04d3e1bc3e18c4a990aeeb";
-    private static long masterReplOffset = 0;
+    private static String masterReplId = "8371b4fb1155b71f4a04d3e1bc3e18c4a990aeeb";
+    private static volatile long masterReplOffset = 0;
     private static String role = "master";
     private static String masterHost = null;
-    private static int masterPort =  -1;
-    private static final List<OutputStream>replicas = new CopyOnWriteArrayList<>();
+    private static int masterPort = -1;
     private static final Set<String> WRITE_COMMANDS = Set.of("SET", "DEL", "INCR", "RPUSH", "LPUSH", "LPOP", "XADD");
+
+    private static final Object waitLock = new Object();
+    private static final List<ReplicaConnection> replicas = new CopyOnWriteArrayList<>();
+
+    private static class ReplicaConnection
+    {
+        final OutputStream out;
+        volatile long ackOffset = 0;
+
+        ReplicaConnection(OutputStream out)
+        {
+            this.out = out;
+        }
+
+        synchronized void send(byte[] bytes) throws IOException
+        {
+            out.write(bytes);
+            out.flush();
+        }
+    }
+
     public static void main(String[] args)
     {
         int port = 6379;
@@ -110,7 +129,7 @@ public class Main
 
     private static void handleClient(Socket clientSocket)
     {
-        OutputStream replicaOut = null;
+        ReplicaConnection replicaConn = null;
         try (clientSocket)
         {
             InputStream in = clientSocket.getInputStream();
@@ -129,8 +148,20 @@ public class Main
                 if ("PSYNC".equals(cmd))
                 {
                     sendFullResync(out);
-                    replicas.add(out);
-                    replicaOut = out;
+                    replicaConn = new ReplicaConnection(out);
+                    replicas.add(replicaConn);
+                    continue;
+                }
+
+                // Replica ACKs arrive over the replication socket; never reply +OK back onto the stream
+                if (replicaConn != null && "REPLCONF".equals(cmd)
+                    && args.size() >= 3 && "ACK".equalsIgnoreCase(args.get(1)))
+                {
+                    replicaConn.ackOffset = Long.parseLong(args.get(2));
+                    synchronized (waitLock)
+                    {
+                        waitLock.notifyAll();
+                    }
                     continue;
                 }
 
@@ -150,9 +181,13 @@ public class Main
         }
         finally
         {
-            if(replicaOut != null)
+            if (replicaConn != null)
             {
-                replicas.remove(replicaOut);
+                replicas.remove(replicaConn);
+                synchronized (waitLock)
+                {
+                    waitLock.notifyAll();
+                }
             }
         }
     }
@@ -194,7 +229,7 @@ public class Main
         case "UNWATCH" -> Resp.simpleString("OK");
         case "INFO" -> handleInfo(args);
         case "REPLCONF" -> Resp.simpleString("OK");
-        case "WAIT" -> Resp.integer(replicas.size());
+        case "WAIT" -> handleWait(args);
 
             default       -> Resp.error("unknown command '" + cmd + "'");
         };
@@ -205,24 +240,82 @@ public class Main
         }
         return reply;
     }
-    private static void propagate(List<String>args)
+
+    private static void propagate(List<String> args)
     {
         byte[] bytes = Resp.stringArray(args).getBytes();
-        for(OutputStream replicaOut : replicas)
+        masterReplOffset += bytes.length;
+        broadcastToReplicas(bytes);
+    }
+
+    private static void broadcastToReplicas(byte[] bytes)
+    {
+        for (ReplicaConnection replica : replicas)
         {
             try
             {
-                synchronized(replicaOut)
-                {
-                    replicaOut.write(bytes);
-                    replicaOut.flush();
-                }
+                replica.send(bytes);
             }
-            catch(IOException e)
+            catch (IOException e)
             {
-                replicas.remove(replicaOut);
+                replicas.remove(replica);
             }
         }
+    }
+
+    private static String handleWait(List<String> args)
+    {
+        int numReplicas = Integer.parseInt(args.get(1));
+        long timeoutMs = Long.parseLong(args.get(2));
+        long targetOffset = masterReplOffset;
+
+        if (targetOffset == 0)
+        {
+            return Resp.integer(replicas.size());
+        }
+
+        int synced = countSyncedReplicas(targetOffset);
+        if (synced >= numReplicas)
+        {
+            return Resp.integer(synced);
+        }
+
+        broadcastToReplicas(Resp.stringArray(List.of("REPLCONF", "GETACK", "*")).getBytes());
+
+        long deadline = (timeoutMs <= 0) ? Long.MAX_VALUE : System.currentTimeMillis() + timeoutMs;
+        synchronized (waitLock)
+        {
+            while (countSyncedReplicas(targetOffset) < numReplicas)
+            {
+                long remaining = deadline - System.currentTimeMillis();
+                if (remaining <= 0)
+                {
+                    break;
+                }
+                try
+                {
+                    waitLock.wait(remaining);
+                }
+                catch (InterruptedException e)
+                {
+                    break;
+                }
+            }
+        }
+        return Resp.integer(countSyncedReplicas(targetOffset));
+    }
+
+    private static int countSyncedReplicas(long targetOffset)
+    {
+        int count = 0;
+        for (ReplicaConnection replica : replicas)
+        {
+            if (replica.ackOffset >= targetOffset)
+            {
+                count++;
+            }
+        }
+        return count;
     }
     private static String handleInfo(List<String> args)
     {
