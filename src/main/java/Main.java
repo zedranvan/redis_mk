@@ -6,28 +6,28 @@ import java.util.function.Function;
 public class Main
 {
     private static final Map<String, Function<List<String>, String>> COMMANDS = Map.ofEntries(
-        Map.entry("PING",     args -> Resp.simpleString("PONG")),
-        Map.entry("ECHO",     args -> Resp.bulkString(args.get(1))),
-        Map.entry("SET",      StringHandler::set),
-        Map.entry("GET",      StringHandler::get),
-        Map.entry("TYPE",     StringHandler::type),
-        Map.entry("INCR",     StringHandler::incr),
-        Map.entry("RPUSH",    ListHandler::rpush),
-        Map.entry("LPUSH",    ListHandler::lpush),
-        Map.entry("LLEN",     ListHandler::llen),
-        Map.entry("LRANGE",   ListHandler::lrange),
-        Map.entry("LPOP",     ListHandler::lpop),
-        Map.entry("BLPOP",    ListHandler::blpop),
-        Map.entry("XADD",     StreamHandler::xadd),
-        Map.entry("XRANGE",   StreamHandler::xrange),
-        Map.entry("XREAD",    StreamHandler::xread),
-        Map.entry("WATCH",    args -> Resp.simpleString("OK")),
-        Map.entry("UNWATCH",  args -> Resp.simpleString("OK")),
-        Map.entry("INFO",     ReplicationManager::info),
-        Map.entry("REPLCONF", args -> Resp.simpleString("OK")),
-        Map.entry("WAIT",     ReplicationManager::waitReplicas),
-        Map.entry("CONFIG",RdbHandler::handeleConfig)
-    );
+                Map.entry("PING",     args -> Resp.simpleString("PONG")),
+                Map.entry("ECHO",     args -> Resp.bulkString(args.get(1))),
+                Map.entry("SET",      StringHandler::set),
+                Map.entry("GET",      StringHandler::get),
+                Map.entry("TYPE",     StringHandler::type),
+                Map.entry("INCR",     StringHandler::incr),
+                Map.entry("RPUSH",    ListHandler::rpush),
+                Map.entry("LPUSH",    ListHandler::lpush),
+                Map.entry("LLEN",     ListHandler::llen),
+                Map.entry("LRANGE",   ListHandler::lrange),
+                Map.entry("LPOP",     ListHandler::lpop),
+                Map.entry("BLPOP",    ListHandler::blpop),
+                Map.entry("XADD",     StreamHandler::xadd),
+                Map.entry("XRANGE",   StreamHandler::xrange),
+                Map.entry("XREAD",    StreamHandler::xread),
+                Map.entry("WATCH",    args -> Resp.simpleString("OK")),
+                Map.entry("UNWATCH",  args -> Resp.simpleString("OK")),
+                Map.entry("INFO",     ReplicationManager::info),
+                Map.entry("REPLCONF", args -> Resp.simpleString("OK")),
+                Map.entry("WAIT",     ReplicationManager::waitReplicas),
+                Map.entry("CONFIG", RdbHandler::handleConfig)
+            );
 
     public static void main(String[] args)
     {
@@ -60,14 +60,15 @@ public class Main
             else if ("--replicaof".equals(args[i]))
             {
                 ReplicationManager.configureReplica(args[i + 1]);
-            } else if ("--dir".equals(args[i]))
-    {
-        RdbHandler.dir = args[i + 1];
-    }
-    else if ("--dbfilename".equals(args[i]))
-    {
-        RdbHandler.dbfilename = args[i + 1];
-    }
+            }
+            else if ("--dir".equals(args[i]))
+            {
+                RdbHandler.dir = args[i + 1];
+            }
+            else if ("--dbfilename".equals(args[i]))
+            {
+                RdbHandler.dbfilename = args[i + 1];
+            }
         }
         return port;
     }

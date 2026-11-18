@@ -9,7 +9,7 @@ public class RdbHandler{
 			List<String>res = new ArrayList<>();
 			for(int i = 2; i < args.size(); i++){
 				String param = args.get(i);
-				if("dir".equalsIgnoreCase(param){
+				if("dir".equalsIgnoreCase(param)）{
 					res.add(param);
 					res.add(dir);
 				}
