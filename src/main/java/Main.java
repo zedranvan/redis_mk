@@ -57,13 +57,12 @@ public class Main
             BufferedReader in = new BufferedReader(new InputStreamReader(masterSocket.getInputStream()));
 
             List<List<String>>handshankCmds = List.of(List.of("PING"),
-                    List.of("REPLCONF","listening-port",
-                        String.valueOf(listeningPort)),
-                    List.of("REPLCONF",
-            "capa","psync2")
-        );
+                                              List.of("REPLCONF", "listening-port", String.valueOf(listeningPort)),
+                                              List.of("REPLCONF","capa", "psync2"),
+                                              List.of("PSYNC","?","-1"));
 
-            for(List<String>cmd :handshankCmds){
+            for(List<String>cmd : handshankCmds)
+            {
                 String respCmd = Resp.stringArray(cmd);
                 out.write(respCmd.getBytes());
                 out.flush();
