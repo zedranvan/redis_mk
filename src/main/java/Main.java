@@ -27,7 +27,8 @@ public class Main
                 Map.entry("REPLCONF", args -> Resp.simpleString("OK")),
                 Map.entry("WAIT",     ReplicationManager::waitReplicas),
                 Map.entry("CONFIG",   ServerConfig::handleConfig),
-                Map.entry("KEYS",     RdbHandler::handleKeys)
+                Map.entry("KEYS",     RdbHandler::handleKeys),
+                Map.entry("PUBLISH",  PubSubManager::publish)
             );
 
     public static void main(String[] args)
@@ -94,10 +95,10 @@ public class Main
                     replicaConn = ReplicationManager.acceptReplica(out);
                     continue;
                 }
-                if ("SUBSCRIBE".equals(cmd))
+                String pubSubReply = PubSubManager.tryHandle(args, out, subscribedChannels);
+                if (pubSubReply != null)
                 {
-                    String reply = PubSubManager.subscribe(args.get(1), out, subscribedChannels);
-                    out.write(reply.getBytes());
+                    out.write(pubSubReply.getBytes());
                     out.flush();
                     continue;
                 }
