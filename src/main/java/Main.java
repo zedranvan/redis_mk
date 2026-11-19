@@ -75,10 +75,12 @@ public class Main
     private static void handleClient(Socket clientSocket)
     {
         ReplicationManager.ReplicaConnection replicaConn = null;
+        OutputStream out = null;
+        Set<String> subscribedChannels = new HashSet<>();
         try (clientSocket)
         {
             InputStream in = clientSocket.getInputStream();
-            OutputStream out = clientSocket.getOutputStream();
+            out = clientSocket.getOutputStream();
             TransactionContext tx = new TransactionContext();
 
             List<String> args;
@@ -90,6 +92,13 @@ public class Main
                 if ("PSYNC".equals(cmd))
                 {
                     replicaConn = ReplicationManager.acceptReplica(out);
+                    continue;
+                }
+                if ("SUBSCRIBE".equals(cmd))
+                {
+                    String reply = PubSubManager.subscribe(args.get(1), out, subscribedChannels);
+                    out.write(reply.getBytes());
+                    out.flush();
                     continue;
                 }
                 if (ReplicationManager.tryHandleAck(replicaConn, args))
@@ -114,6 +123,10 @@ public class Main
         finally
         {
             ReplicationManager.removeReplica(replicaConn);
+            if (out != null)
+            {
+                PubSubManager.cleanup(out, subscribedChannels);
+            }
         }
     }
 
