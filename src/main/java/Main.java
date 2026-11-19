@@ -34,6 +34,7 @@ public class Main
     {
         int port = parsePort(args);
         RdbHandler.load();
+        AofManager.init(Main::executeLocal);
         try (ServerSocket serverSocket = new ServerSocket(port))
         {
             serverSocket.setReuseAddress(true);
@@ -63,18 +64,9 @@ public class Main
             {
                 ReplicationManager.configureReplica(args[i + 1]);
             }
-            else if(args[i].startsWith("--"
-            )&& ServerConfig.has(args[i].substring(2)))
+            else if (args[i].startsWith("--") && ServerConfig.has(args[i].substring(2)))
             {
-                ServerConfig.set(args[i].substring(2),args[i+1]);
-            }
-            else if ("--dir".equals(args[i]))
-            {
-                RdbHandler.dir = args[i + 1];
-            }
-            else if ("--dbfilename".equals(args[i]))
-            {
-                RdbHandler.dbfilename = args[i + 1];
+                ServerConfig.set(args[i].substring(2), args[i + 1]);
             }
         }
         return port;
@@ -125,7 +117,7 @@ public class Main
         }
     }
 
-    private static String executeCommand(List<String> args)
+    private static String executeLocal(List<String> args)
     {
         String cmd = args.get(0).toUpperCase();
         Function<List<String>, String> handler = COMMANDS.get(cmd);
@@ -133,8 +125,15 @@ public class Main
         {
             return Resp.error("unknown command '" + cmd + "'");
         }
-        String reply = handler.apply(args);
+        return handler.apply(args);
+    }
+
+    private static String executeCommand(List<String> args)
+    {
+        String cmd = args.get(0).toUpperCase();
+        String reply = executeLocal(args);
         ReplicationManager.propagateIfMaster(cmd, args, reply);
+        AofManager.appendIfEnabled(cmd, args, reply);
         return reply;
     }
 }
