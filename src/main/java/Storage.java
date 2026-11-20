@@ -7,6 +7,7 @@ public class Storage{
 	public static final Map<String,Long> expiryStore = new ConcurrentHashMap<>();
 	public static final Map<String,List<String>> listStore = new ConcurrentHashMap<>();
 	public static final Map<String,List<StreamEntry>> streamStore = new ConcurrentHashMap<>();
+	public static final Map<String,Map<String,Double>> zsetStore = new ConcurrentHashMap<>();
 
 	public static final Map<String,Long> keyVersions = new ConcurrentHashMap<>();
 

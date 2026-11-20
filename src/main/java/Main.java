@@ -1,34 +1,50 @@
 import java.io.*;
 import java.net.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Function;
 
 public class Main
 {
     private static final Map<String, Function<List<String>, String>> COMMANDS = Map.ofEntries(
-                Map.entry("PING",     args -> Resp.simpleString("PONG")),
-                Map.entry("ECHO",     args -> Resp.bulkString(args.get(1))),
-                Map.entry("SET",      StringHandler::set),
-                Map.entry("GET",      StringHandler::get),
-                Map.entry("TYPE",     StringHandler::type),
-                Map.entry("INCR",     StringHandler::incr),
-                Map.entry("RPUSH",    ListHandler::rpush),
-                Map.entry("LPUSH",    ListHandler::lpush),
-                Map.entry("LLEN",     ListHandler::llen),
-                Map.entry("LRANGE",   ListHandler::lrange),
-                Map.entry("LPOP",     ListHandler::lpop),
-                Map.entry("BLPOP",    ListHandler::blpop),
-                Map.entry("XADD",     StreamHandler::xadd),
-                Map.entry("XRANGE",   StreamHandler::xrange),
-                Map.entry("XREAD",    StreamHandler::xread),
-                Map.entry("WATCH",    args -> Resp.simpleString("OK")),
-                Map.entry("UNWATCH",  args -> Resp.simpleString("OK")),
-                Map.entry("INFO",     ReplicationManager::info),
-                Map.entry("REPLCONF", args -> Resp.simpleString("OK")),
-                Map.entry("WAIT",     ReplicationManager::waitReplicas),
-                Map.entry("CONFIG",   ServerConfig::handleConfig),
-                Map.entry("KEYS",     RdbHandler::handleKeys),
-                Map.entry("PUBLISH",  PubSubManager::publish)
+                Map.entry("PING",      args -> Resp.simpleString("PONG")),
+                Map.entry("ECHO",      args -> Resp.bulkString(args.get(1))),
+                Map.entry("SET",       StringHandler::set),
+                Map.entry("GET",       StringHandler::get),
+                Map.entry("TYPE",      StringHandler::type),
+                Map.entry("INCR",      StringHandler::incr),
+                Map.entry("RPUSH",     ListHandler::rpush),
+                Map.entry("LPUSH",     ListHandler::lpush),
+                Map.entry("LLEN",      ListHandler::llen),
+                Map.entry("LRANGE",    ListHandler::lrange),
+                Map.entry("LPOP",      ListHandler::lpop),
+                Map.entry("BLPOP",     ListHandler::blpop),
+                Map.entry("XADD",      StreamHandler::xadd),
+                Map.entry("XRANGE",    StreamHandler::xrange),
+                Map.entry("XREAD",     StreamHandler::xread),
+                Map.entry("WATCH",     args -> Resp.simpleString("OK")),
+                Map.entry("UNWATCH",   args -> Resp.simpleString("OK")),
+                Map.entry("INFO",      ReplicationManager::info),
+                Map.entry("REPLCONF",  args -> Resp.simpleString("OK")),
+                Map.entry("WAIT",      ReplicationManager::waitReplicas),
+                Map.entry("CONFIG",    ServerConfig::handleConfig),
+                Map.entry("KEYS",      RdbHandler::handleKeys),
+                Map.entry("PUBLISH",   PubSubManager::publish),
+                Map.entry("ZADD",      SortedSetHandler::zadd),
+                Map.entry("ZRANK",     SortedSetHandler::zrank),
+                Map.entry("ZRANGE",    SortedSetHandler::zrange),
+                Map.entry("ZCARD",     SortedSetHandler::zcard),
+                Map.entry("ZSCORE",    SortedSetHandler::zscore),
+                Map.entry("ZREM",      SortedSetHandler::zrem),
+                Map.entry("SETBIT",    BitmapHandler::setbit),
+                Map.entry("GETBIT",    BitmapHandler::getbit),
+                Map.entry("BITCOUNT",  BitmapHandler::bitcount),
+                Map.entry("BITOP",     BitmapHandler::bitop),
+                Map.entry("GEOADD",    GeoHandler::geoadd),
+                Map.entry("GEOPOS",    GeoHandler::geopos),
+                Map.entry("GEODIST",   GeoHandler::geodist),
+                Map.entry("GEOSEARCH", GeoHandler::geosearch),
+                Map.entry("ACL",       AclManager::handleAcl)
             );
 
     public static void main(String[] args)
@@ -78,6 +94,7 @@ public class Main
         ReplicationManager.ReplicaConnection replicaConn = null;
         OutputStream out = null;
         Set<String> subscribedChannels = new HashSet<>();
+        boolean authenticated = AclManager.isNoPass();
         try (clientSocket)
         {
             InputStream in = clientSocket.getInputStream();
@@ -90,6 +107,21 @@ public class Main
                 if (args.isEmpty()) continue;
 
                 String cmd = args.get(0).toUpperCase();
+                if ("AUTH".equals(cmd))
+                {
+                    boolean ok = AclManager.authenticate(args);
+                    if (ok) authenticated = true;
+                    String authReply = ok ? Resp.simpleString("OK") : AclManager.wrongPassReply();
+                    out.write(authReply.getBytes(StandardCharsets.ISO_8859_1));
+                    out.flush();
+                    continue;
+                }
+                if (!authenticated)
+                {
+                    out.write(AclManager.noAuthReply().getBytes(StandardCharsets.ISO_8859_1));
+                    out.flush();
+                    continue;
+                }
                 if ("PSYNC".equals(cmd))
                 {
                     replicaConn = ReplicationManager.acceptReplica(out);
@@ -98,7 +130,7 @@ public class Main
                 String pubSubReply = PubSubManager.tryHandle(args, out, subscribedChannels);
                 if (pubSubReply != null)
                 {
-                    out.write(pubSubReply.getBytes());
+                    out.write(pubSubReply.getBytes(StandardCharsets.ISO_8859_1));
                     out.flush();
                     continue;
                 }
@@ -113,7 +145,7 @@ public class Main
                     reply = executeCommand(args);
                 }
 
-                out.write(reply.getBytes());
+                out.write(reply.getBytes(StandardCharsets.ISO_8859_1));
                 out.flush();
             }
         }

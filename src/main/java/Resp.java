@@ -1,5 +1,6 @@
 import java.util.*;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 
 public class Resp{
 	public static String simpleString(String val){
@@ -17,7 +18,7 @@ public class Resp{
 
 	public static String bulkString(String val){
 		if(val == null) return "$-1\r\n";
-		return "$" + val.getBytes().length + "\r\n" +val +"\r\n";
+		return "$" + val.getBytes(StandardCharsets.ISO_8859_1).length + "\r\n" +val +"\r\n";
 	}
 
 	public static String nullArray(){
@@ -65,7 +66,7 @@ public class Resp{
 			int len = Integer.parseInt(lenLine.substring(1));
 			byte[] payload = in.readNBytes(len);
 			in.readNBytes(2);
-			args.add(new String(payload));
+			args.add(new String(payload, StandardCharsets.ISO_8859_1));
 		}
 		return args;
 	}

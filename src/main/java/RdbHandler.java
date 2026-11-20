@@ -39,7 +39,11 @@ public class RdbHandler
         {
             Storage.purgeIfExpired(key);
         }
-        return Resp.stringArray(new ArrayList<>(Storage.store.keySet()));
+        Set<String> keys = new LinkedHashSet<>(Storage.store.keySet());
+        keys.addAll(Storage.listStore.keySet());
+        keys.addAll(Storage.streamStore.keySet());
+        keys.addAll(Storage.zsetStore.keySet());
+        return Resp.stringArray(new ArrayList<>(keys));
     }
 
     /** Loads keys, values, and expiry timestamps from the configured RDB file if it exists. */
@@ -148,7 +152,7 @@ public class RdbHandler
         if (type != 3)
         {
             int len = readLengthFromFirstByte(in, first);
-            return new String(in.readNBytes(len));
+            return new String(in.readNBytes(len), java.nio.charset.StandardCharsets.ISO_8859_1);
         }
 
         int format = first & 0x3F;

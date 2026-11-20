@@ -12,8 +12,9 @@ public class ReplicationManager
     private static final String MASTER_REPL_ID = "8371b4fb1155b71f4a04d3e1bc3e18c4a990aeeb";
     private static final String EMPTY_RDB_BASE64 =
         "UkVESVMwMDEx+glyZWRpcy12ZXIFNy4yLjD6CnJlZGlzLWJpdHPAQPoFY3RpbWXCbQi8ZfoIdXNlZC1tZW3CsMQQAPoIYW9mLWJhc2XAAP/wbjv+wP9aog==";
-    private static final Set<String> WRITE_COMMANDS = Set.of(
-        "SET", "DEL", "INCR", "RPUSH", "LPUSH", "LPOP", "XADD"
+    public static final Set<String> WRITE_COMMANDS = Set.of(
+        "SET", "DEL", "INCR", "RPUSH", "LPUSH", "LPOP", "XADD",
+        "ZADD", "ZREM", "SETBIT", "BITOP", "GEOADD"
     );
 
     private static volatile long masterReplOffset = 0;
@@ -83,7 +84,7 @@ public class ReplicationManager
         );
         for (List<String> cmd : cmds)
         {
-            out.write(Resp.stringArray(cmd).getBytes());
+            out.write(Resp.stringArray(cmd).getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
             out.flush();
             Resp.readLine(in);
         }
@@ -111,7 +112,7 @@ public class ReplicationManager
             if (isGetAck(cmdArgs))
             {
                 String ack = Resp.stringArray(List.of("REPLCONF", "ACK", String.valueOf(offset)));
-                out.write(ack.getBytes());
+                out.write(ack.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
                 out.flush();
             }
             else
@@ -119,7 +120,7 @@ public class ReplicationManager
                 executor.apply(cmdArgs);
             }
             // Count bytes after handling so GETACK reports only bytes processed prior to itself
-            offset += Resp.stringArray(cmdArgs).getBytes().length;
+            offset += Resp.stringArray(cmdArgs).getBytes(java.nio.charset.StandardCharsets.ISO_8859_1).length;
         }
     }
 
@@ -133,10 +134,10 @@ public class ReplicationManager
     public static ReplicaConnection acceptReplica(OutputStream out) throws IOException
     {
         String fullResync = Resp.simpleString("FULLRESYNC " + MASTER_REPL_ID + " " + masterReplOffset);
-        out.write(fullResync.getBytes());
+        out.write(fullResync.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
 
         byte[] rdbBytes = Base64.getDecoder().decode(EMPTY_RDB_BASE64);
-        out.write(("$" + rdbBytes.length + "\r\n").getBytes());
+        out.write(("$" + rdbBytes.length + "\r\n").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
         out.write(rdbBytes);
         out.flush();
 
@@ -177,7 +178,7 @@ public class ReplicationManager
         {
             return;
         }
-        byte[] bytes = Resp.stringArray(args).getBytes();
+        byte[] bytes = Resp.stringArray(args).getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
         masterReplOffset += bytes.length;
         broadcastToReplicas(bytes);
     }
@@ -226,7 +227,7 @@ public class ReplicationManager
             return Resp.integer(synced);
         }
 
-        broadcastToReplicas(Resp.stringArray(List.of("REPLCONF", "GETACK", "*")).getBytes());
+        broadcastToReplicas(Resp.stringArray(List.of("REPLCONF", "GETACK", "*")).getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
 
         long deadline = (timeoutMs <= 0) ? Long.MAX_VALUE : System.currentTimeMillis() + timeoutMs;
         synchronized (waitLock)

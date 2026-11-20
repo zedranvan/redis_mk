@@ -85,7 +85,7 @@ public class PubSubManager
             return Resp.integer(0);
         }
 
-        byte[] payload = Resp.stringArray(List.of("message", channel, message)).getBytes();
+        byte[] payload = Resp.stringArray(List.of("message", channel, message)).getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
         int delivered = 0;
         for (OutputStream subOut : subs)
         {

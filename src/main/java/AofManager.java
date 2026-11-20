@@ -10,9 +10,7 @@ import java.util.function.Function;
  */
 public class AofManager
 {
-    private static final Set<String> WRITE_COMMANDS = Set.of(
-        "SET", "DEL", "INCR", "RPUSH", "LPUSH", "LPOP", "XADD"
-    );
+    private static final Set<String> WRITE_COMMANDS = ReplicationManager.WRITE_COMMANDS;
 
     private static final Object writeLock = new Object();
     private static volatile boolean enabled = false;
@@ -106,7 +104,7 @@ public class AofManager
             return;
         }
 
-        byte[] bytes = Resp.stringArray(args).getBytes(StandardCharsets.UTF_8);
+        byte[] bytes = Resp.stringArray(args).getBytes(StandardCharsets.ISO_8859_1);
         synchronized (writeLock)
         {
             try

@@ -28,6 +28,7 @@ public class StringHandler{
 
 		if(Storage.store.containsKey(key)) return Resp.simpleString("string");
 		if(Storage.streamStore.containsKey(key)) return Resp.simpleString("stream");
+		if(Storage.zsetStore.containsKey(key)) return Resp.simpleString("zset");
 		List<String> list = Storage.listStore.get(key);
 		if(list != null && !list.isEmpty()) return Resp.simpleString("list");
 
