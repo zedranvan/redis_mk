@@ -13,6 +13,7 @@ public class Main
                 Map.entry("GET",       StringHandler::get),
                 Map.entry("TYPE",      StringHandler::type),
                 Map.entry("INCR",      StringHandler::incr),
+                Map.entry("STRLEN",    StringHandler::strlen),
                 Map.entry("RPUSH",     ListHandler::rpush),
                 Map.entry("LPUSH",     ListHandler::lpush),
                 Map.entry("LLEN",      ListHandler::llen),
