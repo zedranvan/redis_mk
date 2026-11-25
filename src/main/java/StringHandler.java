@@ -50,4 +50,11 @@ try{
 return Resp.error("value is not an integer or out of range");}
 		
 	}
+
+	public static String strlen(List<String>args){
+		String key = args.get(1);
+		Storage.purgeIfExpired(key);
+		String val = Storage.store.get(key);
+		return Resp.integer(val == null ?  0: val.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1).length);
+	}
 }
